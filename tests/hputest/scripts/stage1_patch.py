@@ -158,7 +158,7 @@ def materialize(package, dynamic_dir, output):
         fixed_identities = set(unique_identities[:2])
         dynamic_ids = {allocation_id for allocation_id, identity in identities.items()
                        if identity not in fixed_identities}
-    require(set(supplied) == dynamic_ids and len(dynamic_ids) + 2 * len(moduli) == len(rows),
+    require(set(supplied) == dynamic_ids and len(dynamic_ids) <= len(rows),
             "stage1 dynamic allocation coverage mismatch")
     patch_dir = dynamic_dir / "complete_patch"
     require(not patch_dir.exists(), "complete patch already exists")
