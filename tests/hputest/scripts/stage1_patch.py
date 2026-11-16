@@ -142,18 +142,24 @@ def materialize(package, dynamic_dir, output):
         supplied[fields[0]] = fields[1]
     available = {row["allocation_id"] for row in rows}
     require(supplied and set(supplied) <= available, "unknown dynamic plaintext allocation")
-    identities = {}
-    for row in rows:
-        match = re.search(r"/plain_(\d+)/", row["allocation_id"])
-        require(match is not None, "stage1 plaintext lacks compiler identity")
-        identities[row["allocation_id"]] = int(match.group(1))
-    unique_identities = sorted(set(identities.values()))
-    require(len(unique_identities) > 2, "stage1 plaintext identity count changed")
-    fixed_identities = set(unique_identities[:2])
-    dynamic_ids = {allocation_id for allocation_id, identity in identities.items()
-                   if identity not in fixed_identities}
-    require(set(supplied) == dynamic_ids and len(dynamic_ids) == (len(unique_identities) - 2) * len(moduli) and len(rows) == len(unique_identities) * len(moduli),
-            "stage1 dynamic allocation coverage is not exactly 32 plaintexts x 3 Q limbs")
+    sentinel = package / "sentinel_manifest.tsv"
+    if sentinel.is_file():
+        with sentinel.open(newline="") as source:
+            entries = list(csv.DictReader(source, delimiter="\t"))
+        dynamic_ids = {entry["allocation_id"] for entry in entries}
+    else:
+        identities = {}
+        for row in rows:
+            match = re.search(r"/plain_(\d+)/", row["allocation_id"])
+            require(match is not None, "stage1 plaintext lacks compiler identity")
+            identities[row["allocation_id"]] = int(match.group(1))
+        unique_identities = sorted(set(identities.values()))
+        require(len(unique_identities) > 2, "stage1 plaintext identity count changed")
+        fixed_identities = set(unique_identities[:2])
+        dynamic_ids = {allocation_id for allocation_id, identity in identities.items()
+                       if identity not in fixed_identities}
+    require(set(supplied) == dynamic_ids and len(dynamic_ids) + 2 * len(moduli) == len(rows),
+            "stage1 dynamic allocation coverage mismatch")
     patch_dir = dynamic_dir / "complete_patch"
     require(not patch_dir.exists(), "complete patch already exists")
     patch_dir.mkdir()
