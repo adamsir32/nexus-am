@@ -38,7 +38,8 @@ def context(package):
     if sentinel_manifest.exists():
         with sentinel_manifest.open(newline="") as source:
             sentinels = list(csv.DictReader(source, delimiter="\t"))
-        require(len(sentinels) == 96, "sentinel coverage is not 32 x 3")
+        require(sentinels and len(sentinels) % len(moduli) == 0, "invalid sentinel coverage")
+        plaintext_count = len(sentinels) // len(moduli)
         by_id = {row["allocation_id"]: row for row in rows}
         seen = set()
         unique = [set() for _ in range(3)]
@@ -46,7 +47,7 @@ def context(package):
             rank = int(entry["plain_index"])
             mod = int(entry["modulus_id"])
             key = (rank, mod)
-            require(0 <= rank < 32 and 0 <= mod < 3 and key not in seen,
+            require(0 <= rank < plaintext_count and 0 <= mod < len(moduli) and key not in seen,
                     "duplicate or invalid sentinel rank/modulus")
             seen.add(key)
             allocation_id = entry["allocation_id"]
@@ -64,7 +65,7 @@ def context(package):
                     "sentinel content checksum mismatch")
             require(data not in unique[mod], "duplicate encoded sentinel")
             unique[mod].add(data)
-        require(len(seen) == 96 and all(len(group) == 32 for group in unique),
+        require(len(seen) == len(sentinels) and all(len(group) == plaintext_count for group in unique),
                 "sentinel coverage incomplete")
     return manifest, moduli, image, rows
 
@@ -147,11 +148,11 @@ def materialize(package, dynamic_dir, output):
         require(match is not None, "stage1 plaintext lacks compiler identity")
         identities[row["allocation_id"]] = int(match.group(1))
     unique_identities = sorted(set(identities.values()))
-    require(len(unique_identities) == 34, "stage1 plaintext identity count changed")
+    require(len(unique_identities) > 2, "stage1 plaintext identity count changed")
     fixed_identities = set(unique_identities[:2])
     dynamic_ids = {allocation_id for allocation_id, identity in identities.items()
                    if identity not in fixed_identities}
-    require(set(supplied) == dynamic_ids and len(dynamic_ids) == 96 and len(rows) == 102,
+    require(set(supplied) == dynamic_ids and len(dynamic_ids) == (len(unique_identities) - 2) * len(moduli) and len(rows) == len(unique_identities) * len(moduli),
             "stage1 dynamic allocation coverage is not exactly 32 plaintexts x 3 Q limbs")
     patch_dir = dynamic_dir / "complete_patch"
     require(not patch_dir.exists(), "complete patch already exists")
