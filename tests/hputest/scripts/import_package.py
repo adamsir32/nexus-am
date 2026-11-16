@@ -461,10 +461,15 @@ def import_package(source, destination, spec, commit, verify_existing=False):
     store_or_verify(destination / "golden.u32.bin", golden, existing)
     store_or_verify(destination / "writable.u8.bin", bytes(int(line in writable) for line in range(used + GUARD_LINES)), existing)
     for key, suffix in (("program_source", "c"), ("program_header", "h")):
-        if existing:
-            store_or_verify(destination / f"{stem}.{suffix}", files[key].read_bytes(), True)
-        else:
-            shutil.copy2(files[key], destination / f"{stem}.{suffix}")
+        content = files[key].read_bytes()
+        if key == "program_source" and spec["case_id"] in (
+                "08_05_psi_medium", "08_06_pir_medium_stage0", "08_07_pir_medium_stage1"):
+            # Only the fixed entry is used by these cases. The original source was
+            # validated above; leave its fixed spans and instruction stream intact.
+            marker = f"static const hpu_dma_span_t hpu_program_{stem}_resolved_spans[] = {{".encode()
+            require(content.count(marker) == 1, "missing unique fixed-span entry")
+            content = f'#include "{stem}.h"\n\n'.encode() + content[content.index(marker):]
+        store_or_verify(destination / f"{stem}.{suffix}", content, existing)
     store_or_verify(destination / f"{stem}.inst32", files["program_inst32"].read_bytes(), existing)
     program_header = stem + ("_perf.h" if performance else ".h")
     store_or_verify(destination / "program.h", f'#include "{program_header}"\n'.encode(), existing)

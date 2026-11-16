@@ -81,14 +81,6 @@ endif
 
 include $(AM_HOME)/Makefile.app
 CFLAGS += -g0
-# Very large Medium generated instruction sources make -O2 compilation impractical.
-# Only these fixed instruction-stream translation units use -O0; CPU code is unchanged.
-ifneq ($(filter $(CASE_ID),08_05_psi_medium 08_06_pir_medium_stage0 08_07_pir_medium_stage1),)
-$(DST_DIR)/$(DATA_DIR)/$(PROGRAM_STEM).o: CFLAGS += -O0
-endif
-ifeq ($(CASE_ID),08_08_pir_medium_unified)
-$(DST_DIR)/$(DATA_DIR)/stage0/$(STAGE0_STEM).o $(DST_DIR)/$(DATA_DIR)/stage1/$(STAGE1_STEM).o: CFLAGS += -O0
-endif
 ifeq ($(CASE_ID),08_08_pir_medium_unified)
 CFLAGS += -include $(DATA_DIR)/pir_config.h
 endif
