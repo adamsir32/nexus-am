@@ -21,8 +21,8 @@ def sha256(data):
 
 def context(package):
     manifest = read_json(package / "package.json")
-    require(manifest.get("case_name") == STEM and manifest.get("scheme") == "bfv",
-            "not the fixed small PIR stage1 package")
+    require(manifest.get("case_name") in (STEM, "bfv_sealpir_2d_medium_stage1_concentrated_000") and manifest.get("scheme") == "bfv",
+            "not a supported PIR stage1 package")
     parameters = read_json(safe_file(package, manifest["parameters"]))
     moduli = parameters["levels"][0]["moduli"]
     image = safe_file(package, manifest["image"]).read_bytes()
