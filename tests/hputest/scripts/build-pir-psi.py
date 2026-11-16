@@ -15,6 +15,7 @@ from pir_unified_layout import generate, STAGE0_STEM, STAGE1_STEM
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PRODUCER_COMMIT = "22c08dcdf08b57fcb6505ff6b7942ffad5f42849"
+MEDIUM_PRODUCER_COMMIT = "d7413faff08e09ae419e502d3d79a7276ed30f05"
 CASES = {
             "08_05_psi_medium": ("psi_medium", "bfv_apsi_concentrated_application", 4096, 4),
             "08_06_pir_medium_stage0": ("pir_medium_stage0", "bfv_sealpir_2d_medium_stage0_concentrated_000", 4096, 3),
@@ -187,8 +188,8 @@ def build_unified(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", required=True, choices=(*CASES, UNIFIED, MEDIUM_UNIFIED))
-    parser.add_argument("--producer-commit", default=DEFAULT_PRODUCER_COMMIT,
-                        help="exact producer revision expected in both package provenances")
+    parser.add_argument("--producer-commit",
+                        help="exact producer revision expected in package provenance (defaults by case)")
     parser.add_argument("--package", type=Path)
     parser.add_argument("--stage0-package", type=Path)
     parser.add_argument("--stage1-package", type=Path)
@@ -201,7 +202,12 @@ def main():
     parser.add_argument("--cross", default="riscv64-linux-gnu-")
     parser.add_argument("--wait-cycles", default=25000000, type=int)
     parser.add_argument("--verify-existing", action="store_true")
-    build(parser.parse_args())
+    args = parser.parse_args()
+    if args.producer_commit is None:
+        args.producer_commit = (MEDIUM_PRODUCER_COMMIT if args.case in (
+            "08_05_psi_medium", "08_06_pir_medium_stage0",
+            "08_07_pir_medium_stage1", MEDIUM_UNIFIED) else DEFAULT_PRODUCER_COMMIT)
+    build(args)
 
 
 if __name__ == "__main__":
