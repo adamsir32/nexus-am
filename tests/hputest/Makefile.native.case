@@ -26,7 +26,7 @@ SRCS := $(CASE_SOURCE) $(ROOT)/runtime/native/fixture.S \
         $(ROOT)/runtime/native/image.c $(ROOT)/runtime/native/wait.c $(ROOT)/runtime/native/check.c \
         $(ROOT)/src/common/hpu_irq.c \
         $(DATA_DIR)/layout.c
-ifeq ($(CASE_ID),08_04_pir_unified)
+ifneq ($(filter $(CASE_ID),08_04_pir_unified 08_08_pir_medium_unified),)
 SRCS := $(CASE_SOURCE) $(ROOT)/runtime/pir/fixture.S \
         $(ROOT)/runtime/pir/pir_unified_runtime.c \
         $(ROOT)/runtime/pir/pir_cpu_decompose.c \
@@ -53,7 +53,7 @@ SRCS += $(DATA_DIR)/$(PROGRAM_STEM)_perf.c \
 CFLAGS += -DMEM_BASE=$(CASE_MEM_BASE)ULL \
           -DCASE_DEGREE=$(CASE_DEGREE)U -DCASE_LEVEL=$(CASE_LEVEL)U
 else
-ifneq ($(CASE_ID),08_04_pir_unified)
+ifeq ($(filter $(CASE_ID),08_04_pir_unified 08_08_pir_medium_unified),)
 SRCS += $(DATA_DIR)/$(PROGRAM_STEM).c
 ifeq ($(CASE_ID),03_08_psync_l4_n1024)
 # 三个官方fixed入口分别覆盖空闲、DMA和计算前序；不是把完整程序重复六次。
@@ -62,7 +62,7 @@ endif
 endif
 endif
 INC_DIR += $(ROOT)/include $(DATA_DIR) $(BASELINE)/include
-ifeq ($(CASE_ID),08_04_pir_unified)
+ifneq ($(filter $(CASE_ID),08_04_pir_unified 08_08_pir_medium_unified),)
 INC_DIR += $(ROOT)/runtime/pir $(DATA_DIR)/stage0 $(DATA_DIR)/stage1
 endif
 ASFLAGS += -Wa,-I$(DATA_DIR)
@@ -81,7 +81,18 @@ endif
 
 include $(AM_HOME)/Makefile.app
 CFLAGS += -g0
-ifeq ($(CASE_ID),08_04_pir_unified)
+# Very large Medium generated instruction sources make -O2 compilation impractical.
+# Only these fixed instruction-stream translation units use -O0; CPU code is unchanged.
+ifneq ($(filter $(CASE_ID),08_05_psi_medium 08_06_pir_medium_stage0 08_07_pir_medium_stage1),)
+$(DST_DIR)/$(DATA_DIR)/$(PROGRAM_STEM).o: CFLAGS += -O0
+endif
+ifeq ($(CASE_ID),08_08_pir_medium_unified)
+$(DST_DIR)/$(DATA_DIR)/stage0/$(STAGE0_STEM).o $(DST_DIR)/$(DATA_DIR)/stage1/$(STAGE1_STEM).o: CFLAGS += -O0
+endif
+ifeq ($(CASE_ID),08_08_pir_medium_unified)
+CFLAGS += -include $(DATA_DIR)/pir_config.h
+endif
+ifneq ($(filter $(CASE_ID),08_04_pir_unified 08_08_pir_medium_unified),)
 $(addprefix $(DST_DIR)/,$(CASE_SOURCE:.c=.o)): $(DATA_DIR)/layout.h \
     $(DATA_DIR)/stage0/$(STAGE0_STEM).h $(DATA_DIR)/stage1/$(STAGE1_STEM).h
 $(DST_DIR)/$(ROOT)/runtime/pir/fixture.o: \

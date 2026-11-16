@@ -16,11 +16,15 @@ from pir_unified_layout import generate, STAGE0_STEM, STAGE1_STEM
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PRODUCER_COMMIT = "22c08dcdf08b57fcb6505ff6b7942ffad5f42849"
 CASES = {
+            "08_05_psi_medium": ("psi_medium", "bfv_apsi_concentrated_application", 4096, 4),
+            "08_06_pir_medium_stage0": ("pir_medium_stage0", "bfv_sealpir_2d_medium_stage0_concentrated_000", 4096, 3),
+            "08_07_pir_medium_stage1": ("pir_medium_stage1", "bfv_sealpir_2d_medium_stage1_concentrated_000", 4096, 3),
     "08_01_psi_single": ("psi_single", "bfv_apsi_concentrated_application", 8192, 4),
     "08_02_pir_stage0": ("pir_stage0", "bfv_sealpir_2d_small_stage0_concentrated_000", 4096, 3),
     "08_03_pir_stage1": ("pir_stage1", "bfv_sealpir_2d_small_stage1_concentrated_000", 4096, 3),
 }
 UNIFIED = "08_04_pir_unified"
+MEDIUM_UNIFIED = "08_08_pir_medium_unified"
 
 
 def case_spec(case):
@@ -57,7 +61,7 @@ def build(args):
             "expected producer commit must be a full lowercase SHA-1")
     args.output = args.output.resolve()
     args.validator = args.validator.resolve()
-    if args.case == UNIFIED:
+    if args.case in (UNIFIED, MEDIUM_UNIFIED):
         return build_unified(args)
     require(args.package is not None, "single-stage build requires --package")
     package = args.package.resolve()
@@ -112,11 +116,16 @@ def build_unified(args):
             "CPU parameter fixture missing")
     require(dynamic_map.is_file() and not dynamic_map.is_symlink(),
             "producer dynamic input map missing")
-    delivery = args.output / "imported" / UNIFIED
+    medium = args.case == MEDIUM_UNIFIED
+    unified = args.case
+    stage_cases = ("08_06_pir_medium_stage0", "08_07_pir_medium_stage1") if medium else ("08_02_pir_stage0", "08_03_pir_stage1")
+    stage0_stem = "bfv_sealpir_2d_medium_stage0_concentrated_000" if medium else STAGE0_STEM
+    stage1_stem = "bfv_sealpir_2d_medium_stage1_concentrated_000" if medium else STAGE1_STEM
+    delivery = args.output / "imported" / unified
     delivery.mkdir(parents=True, exist_ok=True)
     metadata = []
     for stage, case, package in zip(("stage0", "stage1"),
-                                    ("08_02_pir_stage0", "08_03_pir_stage1"), packages):
+                                    stage_cases, packages):
         require(package.is_dir() and not package.is_symlink(), "stage package missing")
         subprocess.run([str(args.validator), str(package)], check=True)
         metadata.append(import_package(package, delivery / stage, case_spec(case),
@@ -124,16 +133,18 @@ def build_unified(args):
     layout = generate(delivery, packages[0], packages[1], metadata[0], metadata[1],
                       parameter_file, dynamic_map,
                       verify_existing=args.verify_existing)
-    binary_dir = args.output / "artifact" / "normal" / UNIFIED
+    if medium:
+        (delivery / "pir_config.h").write_text("#define PIR_CPU_STAGE0_REPLIES " + str(layout["cpu_plaintext_words"] // 4096 // 8) + "U\n")
+    binary_dir = args.output / "artifact" / "normal" / unified
     binary_dir.mkdir(parents=True, exist_ok=True)
-    binary = binary_dir / UNIFIED
-    objects = args.output / "objects" / "normal" / str(args.wait_cycles) / UNIFIED
+    binary = binary_dir / unified
+    objects = args.output / "objects" / "normal" / str(args.wait_cycles) / unified
     run(["make", "-s", "-C", ROOT, "-f", "Makefile.native.case", "image",
          f"AM_HOME={args.am_home.resolve()}", f"ARCH={args.arch}",
-         f"CROSS_COMPILE={args.cross}", f"CASE_ID={UNIFIED}",
-         f"CASE_SOURCE={ROOT / 'src' / '08_pir_psi' / (UNIFIED + '.c')}",
-         f"DATA_DIR={delivery}", f"STAGE0_STEM={STAGE0_STEM}",
-         f"STAGE1_STEM={STAGE1_STEM}", "PROGRAM_STEM=pir_unified",
+         f"CROSS_COMPILE={args.cross}", f"CASE_ID={unified}",
+         f"CASE_SOURCE={ROOT / 'src' / '08_pir_psi' / (unified + '.c')}",
+         f"DATA_DIR={delivery}", f"STAGE0_STEM={stage0_stem}",
+         f"STAGE1_STEM={stage1_stem}", "PROGRAM_STEM=pir_unified",
          "LOG_LEVEL=1", f"WAIT_CYCLES={args.wait_cycles}",
          f"CASE_OBJ_DIR={objects}", f"CASE_BINARY={binary}"])
     elf = binary.with_suffix(".elf")
@@ -151,12 +162,12 @@ def build_unified(args):
                         "dma_count": meta["DMA_COUNT"]}
     symbols = subprocess.check_output([args.cross + "nm", "--defined-only", elf], text=True)
     for name in ("main", "pir_cpu_decompose", "pir_cpu_encode", "irq_rearm",
-                 "hpu_run_" + STAGE0_STEM, "hpu_run_" + STAGE1_STEM,
+                 "hpu_run_" + stage0_stem, "hpu_run_" + stage1_stem,
                  "stage0_compressed_image", "stage1_compressed_image"):
         require(any(line.split()[-1] == name for line in symbols.splitlines()),
                 f"unified ELF lacks required symbol {name}")
     receipt = {
-        "case_id": UNIFIED, "status": "TARGET_BUILD_AND_STATIC_CHECK_PASS",
+        "case_id": unified, "status": "TARGET_BUILD_AND_STATIC_CHECK_PASS",
         "producer_commit": args.producer_commit,
         "source_package_tree_sha256": {stage: tree_sha256(package) for stage, package in
                                        zip(("stage0", "stage1"), packages)},
@@ -175,7 +186,7 @@ def build_unified(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", required=True, choices=(*CASES, UNIFIED))
+    parser.add_argument("--case", required=True, choices=(*CASES, UNIFIED, MEDIUM_UNIFIED))
     parser.add_argument("--producer-commit", default=DEFAULT_PRODUCER_COMMIT,
                         help="exact producer revision expected in both package provenances")
     parser.add_argument("--package", type=Path)

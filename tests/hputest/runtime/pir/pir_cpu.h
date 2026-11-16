@@ -4,16 +4,18 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Small fixed-query two-dimensional SealPIR package contract. */
+/* Two-dimensional SealPIR fixture; reply count is selected by the package layout. */
 #define PIR_CPU_DEGREE 4096U
 #define PIR_CPU_LOG_DEGREE 12U
+#ifndef PIR_CPU_STAGE0_REPLIES
 #define PIR_CPU_STAGE0_REPLIES 4U
+#endif
 #define PIR_CPU_STAGE0_COMPONENTS 2U
 #define PIR_CPU_STAGE0_MODULI 2U
 #define PIR_CPU_STAGE1_MODULI 3U
-#define PIR_CPU_PLAINTEXTS 32U
-#define PIR_CPU_OUTPUT_LIMBS 16U
-#define PIR_CPU_INPUT_LIMBS 96U
+#define PIR_CPU_PLAINTEXTS (PIR_CPU_STAGE0_REPLIES * PIR_CPU_STAGE0_COMPONENTS * PIR_CPU_STAGE0_MODULI * 2U)
+#define PIR_CPU_OUTPUT_LIMBS (PIR_CPU_STAGE0_REPLIES * PIR_CPU_STAGE0_COMPONENTS * PIR_CPU_STAGE0_MODULI)
+#define PIR_CPU_INPUT_LIMBS (PIR_CPU_PLAINTEXTS * PIR_CPU_STAGE1_MODULI)
 #define PIR_CPU_PLAIN_BITS 20U
 
 struct pir_cpu_output_limb {
@@ -64,7 +66,7 @@ struct pir_cpu_encoder {
 int pir_cpu_encoder_init(struct pir_cpu_encoder *encoder,
                          const struct pir_cpu_parameters *parameters);
 
-/* Only the 96 declared dynamic limbs are written. No fixed query/key/twiddle data. */
+/* Only the declared dynamic limbs are written. No fixed query/key/twiddle data. */
 int pir_cpu_encode(const uint32_t *plaintexts,
                    size_t plaintext_words,
                    volatile uint32_t *stage1_ddr,

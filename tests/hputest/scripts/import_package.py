@@ -93,6 +93,9 @@ def package_profile(spec):
         require(stem == f"frontend_{scheme}_{operation}_l{level}_n{degree}", "explicit program stem mismatch")
     elif kind == "application":
         applications = {
+            "08_05_psi_medium": ("psi_medium", "bfv_apsi_concentrated_application", 4096, 4),
+            "08_06_pir_medium_stage0": ("pir_medium_stage0", "bfv_sealpir_2d_medium_stage0_concentrated_000", 4096, 3),
+            "08_07_pir_medium_stage1": ("pir_medium_stage1", "bfv_sealpir_2d_medium_stage1_concentrated_000", 4096, 3),
             "08_01_psi_single": ("psi_single", "bfv_apsi_concentrated_application", 8192, 4),
             "08_02_pir_stage0": ("pir_stage0", "bfv_sealpir_2d_small_stage0_concentrated_000", 4096, 3),
             "08_03_pir_stage1": ("pir_stage1", "bfv_sealpir_2d_small_stage1_concentrated_000", 4096, 3),
