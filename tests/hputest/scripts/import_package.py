@@ -57,6 +57,13 @@ def package_profile(spec):
     """所有参数来自唯一清单；原语、裸指令与密文库接口不能互相冒充。"""
     scheme, degree, level = spec["scheme"], int(spec["degree"]), int(spec["level"])
     kind, profile = spec.get("kind"), spec.get("profile")
+    if spec["case_id"] == "09_01_ckks_modraise":
+        require((kind, profile, scheme, degree, level, spec["operation"], spec["program_stem"]) ==
+                ("application", "application", "ckks", 65536, 19, "modraise_q0", "ckks_modraise_n65536"),
+                "invalid CKKS ModRaise profile")
+        base, ram = int(spec["memory_base"], 0), int(spec["minimum_ram_bytes"])
+        require((base, ram) == (0x87000000, 268435456), "native memory contract mismatch")
+        return spec["program_stem"], base, ram, False
     require(degree in DEGREES and 1 <= level <= 4, "unsupported degree/level")
     require(re.fullmatch(r"0[3-8]_\d{2}_[a-z0-9_]+", spec["case_id"]) is not None,
             "unsupported native case identity")
@@ -355,6 +362,11 @@ def import_package(source, destination, spec, commit, verify_existing=False):
     graph = read_json(files["operation_graph"])
     operations = graph["operations"]
     selected_steps = exported_steps(graph)
+    if spec["case_id"] == "09_01_ckks_modraise":
+        require(len(operations) == 1 and operations[0]["kind"] == "modraise_q0" and
+                operations[0]["component_count"] == 2 and
+                operations[0]["parms_id"] == parameters["levels"][0]["parms_id"] and
+                len(parameters["levels"][0]["moduli"]) == 20, "incomplete ModRaise output")
     if spec.get("kind") == "native":
         require(len(parameters["levels"][0]["moduli"]) == int(spec["level"]),
                 "functional input Q-RNS count differs from its catalog")
@@ -463,7 +475,7 @@ def import_package(source, destination, spec, commit, verify_existing=False):
     for key, suffix in (("program_source", "c"), ("program_header", "h")):
         content = files[key].read_bytes()
         if key == "program_source" and spec["case_id"] in (
-                "08_05_psi_medium", "08_06_pir_medium_stage0", "08_07_pir_medium_stage1"):
+                "08_05_psi_medium", "08_06_pir_medium_stage0", "08_07_pir_medium_stage1", "09_01_ckks_modraise"):
             # Only the fixed entry is used by these cases. The original source was
             # validated above; leave its fixed spans and instruction stream intact.
             marker = f"static const hpu_dma_span_t hpu_program_{stem}_resolved_spans[] = {{".encode()
