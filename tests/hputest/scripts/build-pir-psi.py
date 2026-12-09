@@ -16,9 +16,13 @@ from pir_unified_layout import generate, STAGE0_STEM, STAGE1_STEM
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PRODUCER_COMMIT = "22c08dcdf08b57fcb6505ff6b7942ffad5f42849"
 MEDIUM_PRODUCER_COMMIT = "d7413faff08e09ae419e502d3d79a7276ed30f05"
+Q43_CASES = {"09_02_q43_dense_sparse": ("dense_sparse", "ckks_q43_dense_sparse", 65536, 1),
+             "09_03_q43_centered_raise": ("centered_raise", "ckks_q43_centered_raise", 65536, 42)}
+Q43_PRODUCER = "27fab7ed3bd6a00e2169a96b1021f11073068fcc"
 CKKS_MODRAISE = "09_01_ckks_modraise"
 CKKS_PRODUCER_COMMIT = "c726b7ce8dcec8110363b667915016f818412410"
 CASES = {
+    **Q43_CASES,
     CKKS_MODRAISE: ("modraise_q0", "ckks_modraise_n65536", 65536, 19),
             "08_05_psi_medium": ("psi_medium", "bfv_apsi_concentrated_application", 4096, 4),
             "08_06_pir_medium_stage0": ("pir_medium_stage0", "bfv_sealpir_2d_medium_stage0_concentrated_000", 4096, 3),
@@ -33,11 +37,11 @@ MEDIUM_UNIFIED = "08_08_pir_medium_unified"
 
 def case_spec(case):
     operation, stem, degree, level = CASES[case]
-    source_dir = "09_ckks" if case == CKKS_MODRAISE else "08_pir_psi"
+    source_dir = "09_ckks" if case in (*Q43_CASES, CKKS_MODRAISE) else "08_pir_psi"
     return {
         "kind": "application", "profile": "application", "case_id": case,
         "source": f"src/{source_dir}/{case}.c", "operation": operation,
-        "program_stem": stem, "scheme": "ckks" if case == CKKS_MODRAISE else "bfv", "degree": degree, "level": level,
+        "program_stem": stem, "scheme": "ckks" if case in (*Q43_CASES, CKKS_MODRAISE) else "bfv", "degree": degree, "level": level,
         "memory_base": "0x87000000", "minimum_ram_bytes": 268435456,
         "purpose": f"{operation} fixed input, independent HPU target check",
     }
@@ -207,6 +211,8 @@ def main():
     parser.add_argument("--wait-cycles", default=25000000, type=int)
     parser.add_argument("--verify-existing", action="store_true")
     args = parser.parse_args()
+    if args.producer_commit is None and args.case in Q43_CASES:
+        args.producer_commit = Q43_PRODUCER
     if args.producer_commit is None and args.case == CKKS_MODRAISE:
         args.producer_commit = CKKS_PRODUCER_COMMIT
     if args.producer_commit is None:

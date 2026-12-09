@@ -57,6 +57,14 @@ def package_profile(spec):
     """所有参数来自唯一清单；原语、裸指令与密文库接口不能互相冒充。"""
     scheme, degree, level = spec["scheme"], int(spec["degree"]), int(spec["level"])
     kind, profile = spec.get("kind"), spec.get("profile")
+    q43 = {"09_02_q43_dense_sparse": ("dense_sparse", 1), "09_03_q43_centered_raise": ("centered_raise", 42)}
+    if spec["case_id"] in q43:
+        op, index = q43[spec["case_id"]]
+        require((kind,profile,scheme,degree,level,spec["operation"],spec["program_stem"]) ==
+                ("application","application","ckks",65536,index,op,"ckks_q43_"+op), "invalid Q43 stage")
+        base, ram = int(spec["memory_base"], 0), int(spec["minimum_ram_bytes"])
+        require((base, ram) == (0x87000000, 268435456), "native memory contract mismatch")
+        return spec["program_stem"], base, ram, False
     if spec["case_id"] == "09_01_ckks_modraise":
         require((kind, profile, scheme, degree, level, spec["operation"], spec["program_stem"]) ==
                 ("application", "application", "ckks", 65536, 19, "modraise_q0", "ckks_modraise_n65536"),
@@ -362,6 +370,11 @@ def import_package(source, destination, spec, commit, verify_existing=False):
     graph = read_json(files["operation_graph"])
     operations = graph["operations"]
     selected_steps = exported_steps(graph)
+    if spec["case_id"] in ("09_02_q43_dense_sparse","09_03_q43_centered_raise"):
+        levels={tuple(level["parms_id"]):level["moduli"] for level in parameters["levels"]}
+        require(len(operations)==1 and operations[0]["kind"]==spec["operation"] and
+                operations[0]["component_count"]==2 and
+                len(levels[tuple(operations[0]["parms_id"])])==spec["level"]+1, "incomplete Q43 stage")
     if spec["case_id"] == "09_01_ckks_modraise":
         require(len(operations) == 1 and operations[0]["kind"] == "modraise_q0" and
                 operations[0]["component_count"] == 2 and
@@ -475,7 +488,7 @@ def import_package(source, destination, spec, commit, verify_existing=False):
     for key, suffix in (("program_source", "c"), ("program_header", "h")):
         content = files[key].read_bytes()
         if key == "program_source" and spec["case_id"] in (
-                "08_05_psi_medium", "08_06_pir_medium_stage0", "08_07_pir_medium_stage1", "09_01_ckks_modraise"):
+                "08_05_psi_medium", "08_06_pir_medium_stage0", "08_07_pir_medium_stage1", "09_01_ckks_modraise", "09_02_q43_dense_sparse", "09_03_q43_centered_raise"):
             # Only the fixed entry is used by these cases. The original source was
             # validated above; leave its fixed spans and instruction stream intact.
             marker = f"static const hpu_dma_span_t hpu_program_{stem}_resolved_spans[] = {{".encode()
