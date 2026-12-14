@@ -1,8 +1,8 @@
 # HPU IT用例
 
-活动源码、依赖和构建只保留本目录一份。[cases.tsv](cases.tsv)是唯一清单。默认交付一个`hpu.zip`，按00～07分组，只含ELF和BIN；源码和完整指令直接在GitHub本目录查看。
+00～07 组默认测试按 [cases.tsv](cases.tsv) 构建，`hpu.zip` 包含这些用例的 ELF 和 BIN。08、09 组应用使用各自的构建入口，见[完整自举与分阶段用例](src/09_ckks/README.md)。
 
-inline-asm固定在[producer.json](producer.json)：`feature/operator-resource-management@cfee951`，包含系数/在线因子布局修复，不修改RTL。
+00～07 组的 inline-asm 基线见 [producer.json](producer.json)，对应 `feature/operator-resource-management@cfee951`，包含系数/在线因子布局修复，不修改RTL。
 
 ## 当前分组
 
@@ -64,6 +64,8 @@ make -C tests/hputest silent OUTPUT_ROOT=/disk/hpu/silent
 
 构建、软件模型和ELF检查不是RTL/FPGA通过。新版程序仍需匹配64对象、NTT ABI v4及在线PMUL mode=1的RTL。`00_01`故意无限保持，`00_11`故意返回1，不能要求所有ELF都返回0。Poseidon/watchdog条件实验仍在`tests/hpu-experiments`，不进入默认包。
 
-## PIR / PSI Small ST 扩展
+## 08 组 PIR / PSI 与 09 组 CKKS 扩展
 
-08 组 PSI Small 与 PIR Small Stage0/Stage1 使用 `producer.json` 的 `applications` 配置，应用包来自个人 inline-asm 仓库。Linux 用户态系统测试独立交付于 [adamsir32/System-test](https://github.com/adamsir32/System-test/tree/feature/pir-psi-small-st-refactor)，无需运行本工程全部 IT 或原 System-test 其他用例。构建及板卡运行以扩展仓库 README 为准；真实 HPU 尚需板卡验证。
+PIR / PSI Small、Medium 的 Linux 上板入口分别为 `group_08`、`group_08_medium`，接收方已反馈上板通过。[Linux 使用说明](https://github.com/adamsir32/System-test/tree/feature/ckks-bootstrap-real#other-tests)
+
+[09 组构建与运行](src/09_ckks/README.md)包含独立 ModRaise、Q43 稠密转稀疏切钥、有符号升模和 `09_04_q43_bootstrap` 完整裸机自举。完整程序通过 GDB 传输分块数据，复用原生 IRQ 和状态检查。Linux 双 lane 入口为 [`st09_02_ckks_q43`](https://github.com/adamsir32/System-test/tree/feature/ckks-bootstrap-real#q43-board)。这两条自举路径均待真实 HPU 验收。

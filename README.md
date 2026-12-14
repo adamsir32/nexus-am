@@ -1,4 +1,8 @@
-# 当前HPU交付入口
+# HPU 交付入口
+
+本分支的 [CKKS Q43 完整自举与阶段测试](tests/hputest/src/09_ckks/README.md) 位于 09 组。裸机完整入口为 `09_04_q43_bootstrap`，通过 GDB 从主机分块装载。使用 Linux 板卡运行双 lane 测试，请直接按 [System-test 上板说明](https://github.com/adamsir32/System-test/tree/feature/ckks-bootstrap-real#q43-board) 构建 `st09_02_ckks_q43`。Q43 软件回放与交叉构建通过，真实 HPU 待测。
+
+## 原 00～07 组交付
 
 默认分支名为`master`；HPU活动源码、唯一清单和依赖统一在[tests/hputest](tests/hputest/README.md)，inline-asm固定为`cfee951`。默认下载只有一个`hpu.zip`，按00～07分目录，仅含ELF和BIN。旧workload路径只保留Makefile兼容入口。
 
